@@ -2,8 +2,8 @@
 
 A modern, responsive web application for monitoring real-time weather conditions and forecasts powered by the OpenWeatherMap API.
 
-![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
-![Flask](https://img.shields.io/badge/Flask-3.0.0-000000?logo=flask&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-3.1.3-000000?logo=flask&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Enabled-2496ED?logo=docker&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-yellow.svg)
 ![Deploy](https://img.shields.io/badge/Deploy-Automated-brightgreen.svg)
@@ -40,7 +40,7 @@ A modern, responsive web application for monitoring real-time weather conditions
 
 Weather Monitoring System is a full-stack weather application that provides real-time weather data and 5-day forecasts for any city worldwide. Built with Flask and vanilla JavaScript, it features a modern UI with interactive charts, unit conversion, and geolocation support.
 
-The project implements a fully automated CI/CD pipeline—every push to `master` triggers an automatic deployment to PythonAnywhere. Combined with the [PythonAnywhere-Auto-Renew](https://github.com/tanishqmudaliar/PythonAnywhere-Auto-Renew) bot, this creates a zero-maintenance hosting solution that stays alive indefinitely on the free tier.
+Pushes to `master` run automated tests before deployment. The independent [PythonAnywhere-Auto-Renew](https://github.com/tanishqmudaliar/PythonAnywhere-Auto-Renew) workflow handles account renewal.
 
 ---
 
@@ -72,8 +72,8 @@ The project implements a fully automated CI/CD pipeline—every push to `master`
 
 ### DevOps
 
-- Zero-downtime automated deployment via GitHub Actions
-- Deployment logging viewable at `/deployment-log`
+- Tested, signed GitHub Actions deployments and revision checks
+- Private deployment history and worker startup logs
 - Auto-renewal integration for free-tier hosting
 - Docker containerization for easy local development
 
@@ -83,7 +83,7 @@ The project implements a fully automated CI/CD pipeline—every push to `master`
 
 | Layer                | Technologies                             |
 | -------------------- | ---------------------------------------- |
-| **Backend**          | Python 3.14, Flask 3.0.0                 |
+| **Backend**          | Python 3.10+, Flask 3.1.3                 |
 | **Frontend**         | HTML5, CSS3, JavaScript (ES6+), Chart.js |
 | **APIs**             | OpenWeatherMap, Open-Meteo (UV Index)    |
 | **Containerization** | Docker, Docker Compose                   |
@@ -94,51 +94,22 @@ The project implements a fully automated CI/CD pipeline—every push to `master`
 
 ## Architecture
 
+```mermaid
+flowchart TD
+    A[PR, master push or manual run] --> B[CI on Python 3.10 to 3.13]
+    B -->|Failure| C[Stop]
+    B -->|Passing PR or non-master run| D[Tests only]
+    B -->|Passing master push or dispatch| E[Serialized Production job]
+    E --> F[Signed POST /github-webhook]
+    F --> G[Validate request and acquire file lock]
+    G --> H[Check clean master and fetch origin]
+    H -->|Tested SHA equals tip| I[Fast-forward and touch WSGI]
+    H -->|Conflict| C
+    I --> J[New worker captures its revision]
+    J --> K[Actions checks health, homepage, CSS and JS]
+    K -->|Mismatch after retries| C
+    K -->|Verified| L[Deployment complete]
 ```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                    FULLY AUTOMATED PYTHONANYWHERE HOSTING                   │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                             │
-│  ┌──────────────────────────────────────────────────────────────────────┐   │
-│  │                              GITHUB                                  │   │
-│  │                                                                      │   │
-│  │   ┌─────────────────────────────┐  ┌─────────────────────────────┐   │   │
-│  │   │  Weather-Monitoring-System  │  │  PythonAnywhere-Auto-Renew  │   │   │
-│  │   │                             │  │                             │   │   │
-│  │   │  • Main application code    │  │  • Renewal bot              │   │   │
-│  │   │  • Deployment endpoint      │  │  • Runs 1st & 15th monthly  │   │   │
-│  │   │  • Auto-deploys on push     │  │  • Keeps app alive forever  │   │   │
-│  │   └──────────────┬──────────────┘  └──────────────┬──────────────┘   │   │
-│  │                  │ POST request                   │ Github           │   │
-│  │                  │ (/github-webhook)              │ Actions          │   │
-│  │                  ▼                                ▼                  │   │
-│  └──────────────────┼────────────────────────────────┼──────────────────┘   │
-│                     │                                │                      │
-│  ┌──────────────────▼────────────────────────────────▼──────────────────┐   │
-│  │                            PYTHONANYWHERE                            │   │
-│  │                                                                      │   │
-│  │      ┌─────────────────────────┐    ┌─────────────────────────┐      │   │
-│  │      │   Deployment Endpoint   │    │     Auto-Renewal        │      │   │
-│  │      │  • git pull             │    │  • Extends app expiry   │      │   │
-│  │      │  • pip install          │    │  • Prevents shutdown    │      │   │
-│  │      │  • Reload webapp        │    │  • Zero maintenance     │      │   │
-│  │      └─────────────────────────┘    └─────────────────────────┘      │   │
-│  │                                                                      │   │
-│  │              https://tanishqmudaliar.pythonanywhere.com              │   │
-│  └──────────────────────────────────────────────────────────────────────┘   │
-│                                                                             │
-│               Push code → Instantly live → Stays alive forever              │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
-
-### Deployment Flow
-
-1. Push code to `master` or `main` branch
-2. GitHub Actions workflow sends POST request to `/github-webhook` endpoint
-3. Flask endpoint pulls latest code via `git pull`
-4. Dependencies are installed with `pip install -r requirements.txt`
-5. PythonAnywhere API reloads the webapp
-6. Changes are live within seconds
 
 ---
 
@@ -147,7 +118,7 @@ The project implements a fully automated CI/CD pipeline—every push to `master`
 ### Prerequisites
 
 - **For Docker (Recommended)**: [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed
-- **For Local Development**: Python 3.8+ and OpenWeatherMap API key ([Get one free](https://home.openweathermap.org/api_keys))
+- **For Local Development**: Python 3.10+ and OpenWeatherMap API key ([Get one free](https://home.openweathermap.org/api_keys))
 
 ---
 
@@ -248,7 +219,7 @@ If you prefer to run without Docker or need to develop/debug the application:
 
 ### Prerequisites
 
-- Python 3.8+ (developed with 3.14)
+- Python 3.10+
 - OpenWeatherMap API key ([Get one free](https://home.openweathermap.org/api_keys))
 
 ### Setup Steps
@@ -300,59 +271,163 @@ If you prefer to run without Docker or need to develop/debug the application:
 
 ## PythonAnywhere Deployment
 
-#### Step 1: Initial Setup
+### What runs automatically
 
-1. Create a free account at [pythonanywhere.com](https://www.pythonanywhere.com)
-2. Open a Bash console and clone the repository:
+`deploy.yml` calls the reusable `ci.yml` once per pull request, push to `master` or manual run. It compiles the sources, checks installed dependencies and runs the offline suite on Python 3.10–3.13. Only a passing push or manual run on this repository's `master` can enter Production. CodeQL and Dependabot run separately. If branch protection requires old check names, select the new matrix checks after the first PR run.
+
+The Actions client signs the exact JSON bytes containing `repository`, `ref`, `sha` and a Unix timestamp with HMAC-SHA256. Only `tanishqmudaliar/Weather-Monitoring-System`, `refs/heads/master`, a full lowercase commit ID and a timestamp within five minutes are accepted. There is no need to create a GitHub repository webhook.
+
+Under a nonblocking file lock the server checks the working tree, fetches master and compares the tested SHA with the fetched tip. It fast-forwards to that specific SHA and touches the existing WSGI file. A repeated request skips the reload if the worker already runs that revision. The worker records its revision at startup so an old process cannot pass verification by reading the new checkout on each request.
+
+Actions allows 90 seconds for the webhook, then polls for up to 150 seconds with five-second pauses and individual verification timeouts of up to eight seconds. It checks the worker revision, WeatherPro homepage and the bytes of both versioned assets. The client has a 250-second overall deadline. A dropped connection during reload can recover through verification. Explicit HTTP failures fail the job. Server history records the reload request, runtime logs record worker startup, and Actions records the final external verification.
+
+### Credentials and host
+
+| Location | Required configuration |
+| --- | --- |
+| GitHub → Settings → Environments → Production | One secret named `WEBHOOK_SECRET`. Restrict deployment branches to `master`. No custom variables required. |
+| PythonAnywhere | Matching private `~/.weather-deploy/secret`, accessible only to the account |
+| Application `.env` | Preserve `OPENWEATHER_API_KEY` and all unrelated application settings |
+| Web tab | Python 3.10, virtualenv `/home/tanishqmudaliar/.virtualenvs/weather-env`, working directory `/home/tanishqmudaliar/` |
+| Public site | https://tanishqmudaliar.pythonanywhere.com |
+
+Actions supplies `GITHUB_REPOSITORY`, `GITHUB_REF` and `GITHUB_SHA`. The site URL is public and fixed in `.github/deploy.py`. The old repository secret `PYTHONANYWHERE_WEBHOOK_URL` and Production variable `URL` are unused by this workflow. An environment secret of the same name takes precedence over the old repository-level `WEBHOOK_SECRET`.
+
+The revised app and scheduled script no longer require `GITHUB_WEBHOOK_SECRET`, `PYTHONANYWHERE_API_TOKEN` or `PYTHONANYWHERE_USERNAME` in the environment or `.env`. Leave existing credentials intact during migration. After verification, audit other consumers before separately retiring any duplicate or unused settings. Never revoke a shared token as part of this migration. PythonAnywhere-Auto-Renew retains its own account credentials and schedule.
+
+### One-time migration of the existing site
+
+1. Plan a maintenance window. Pause the old PythonAnywhere scheduled `sync_logs.py` task and wait for running jobs to finish **before merging**. Stop other pushes during bootstrap. Run the PR tests. The old webhook cannot process the new protocol. The first master run may pass CI and fail deployment until bootstrap is complete. Do not rerun the old workflow. If desired, hold the Production job with an environment approval during this window.
+2. In a PythonAnywhere Bash console, verify the Web tab values above and run the following in order. Use the same console throughout. If a check fails, stop and investigate. A clean checkout is required. The backup directory is private and unique.
 
 ```bash
-   git clone https://github.com/tanishqmudaliar/Weather-Monitoring-System.git
+set -euo pipefail
+umask 077
+repo=/home/tanishqmudaliar/Weather-Monitoring-System
+state="$HOME/.weather-deploy"
+wsgi=/var/www/tanishqmudaliar_pythonanywhere_com_wsgi.py
+py="$HOME/.virtualenvs/weather-env/bin/python"
+test "$(whoami)" = tanishqmudaliar
+cd "$repo"
+test "$(git branch --show-current)" = master
+test -z "$(git status --porcelain)"
+test -f "$wsgi" && test -w "$wsgi" || exit 1
+"$py" -c 'import sys; assert sys.version_info[:2] == (3, 10)'
+mkdir -p "$state"
+chmod 700 "$state"
+backup=$(mktemp -d "$state/before.XXXXXXXX")
+git rev-parse HEAD > "$backup/revision"
+cp -p "$wsgi" "$backup/wsgi.py"
+if test -d .github/logs; then cp -a .github/logs "$backup/logs"; fi
+"$py" -m pip freeze > "$backup/packages.txt"
+printf 'Private backup directory %s\n' "$backup"
 ```
 
-3. Set up your web app pointing to the cloned directory
+3. Use a password manager to generate a new random 64-character hexadecimal value. Save it as the **Production** secret `WEBHOOK_SECRET` and paste that same value into the hidden prompt below. It never appears in shell history. The command refuses to overwrite an existing secret. If one already exists, confirm the matching credential in your password manager before continuing. Keep the old repository secret and server `.env` intact for recovery.
 
-4. Create a `.env` file with your credentials:
-
-```env
-   OPENWEATHER_API_KEY=your_openweather_key
-   GITHUB_WEBHOOK_SECRET=your_random_secret
-   PYTHONANYWHERE_API_TOKEN=your_api_token
-   PYTHONANYWHERE_USERNAME=your_username
+```bash
+"$py" - <<'PY'
+from getpass import getpass
+from pathlib import Path
+import re
+secret = getpass("New Production WEBHOOK_SECRET (hidden): ").strip()
+if not re.fullmatch("[a-fA-F0-9]{64}", secret):
+    raise SystemExit("Expected 64 hexadecimal characters")
+with (Path.home() / ".weather-deploy/secret").open("x") as out:
+    out.write(secret)
+PY
+chmod 600 "$state/secret"
 ```
 
-#### Step 2: Configure WSGI File
+4. After the reviewed changes reach master and **all master CI tests pass**, copy the full tested SHA from Actions. Verify the remote and install the tested requirements in the Web tab's virtualenv. The commands refuse unexpected remote names, uncommitted changes, diverged history and superseded revisions. If the remote is an old repository name, review it privately and correct it to the canonical repository before proceeding.
 
-Edit your WSGI configuration file (e.g., `/var/www/yourusername_pythonanywhere_com_wsgi.py`):
-
-```python
-import sys
-import os
-from dotenv import load_dotenv
-
-# Add your project directory to the sys.path
-project_home = '/home/yourusername/Weather-Monitoring-System'
-if project_home not in sys.path:
-    sys.path = [project_home] + sys.path
-
-# Load environment variables
-load_dotenv(os.path.join(project_home, '.env'))
-
-# Import your Flask app
-from app import app as application
+```bash
+case "$(git remote get-url origin)" in
+  https://github.com/tanishqmudaliar/Weather-Monitoring-System|https://github.com/tanishqmudaliar/Weather-Monitoring-System.git|git@github.com:tanishqmudaliar/Weather-Monitoring-System.git) ;;
+  *) echo "Review origin privately"; exit 1 ;;
+esac
+read -r -p 'Full tested master SHA: ' tested
+[[ "$tested" =~ ^[0-9a-f]{40}$ ]]
+git fetch --no-tags origin refs/heads/master
+test "$(git rev-parse FETCH_HEAD)" = "$tested"
+git merge-base --is-ancestor HEAD "$tested"
+test -z "$(git status --porcelain)"
+git show "$tested:requirements.txt" > "$state/requirements.txt"
+"$py" -m pip install -r "$state/requirements.txt"
+"$py" -m pip check
+git merge --ff-only --no-overwrite-ignore "$tested"
+test "$(git rev-parse HEAD)" = "$tested"
+test -z "$(git status --porcelain)"
+"$py" -c 'from app import app; assert app.test_client().get("/").status_code == 200'
 ```
 
-#### Step 3: Configure GitHub Actions Secrets
+5. Confirm the existing WSGI file imports the root-level app from the verified checkout. See [pythonanywhere_wsgi.py](pythonanywhere_wsgi.py) for the import snippet. Preserve existing environment initialization. Do not overwrite a working WSGI file. Touch it and wait for the live worker.
 
-Add these secrets to your GitHub repository (Settings → Secrets and variables → Actions):
+```bash
+touch "$wsgi"
+site=https://tanishqmudaliar.pythonanywhere.com
+for attempt in {1..30}; do
+  if curl -fsS --max-time 8 "$site/health" | "$py" -c 'import json,sys; d=json.load(sys.stdin); sys.exit(d.get("status")!="ok" or d.get("revision")!=sys.argv[1])' "$tested"; then
+    break
+  fi
+  sleep 5
+done
+curl -fsS --max-time 8 "$site/health" | "$py" -c 'import json,sys; d=json.load(sys.stdin); assert d["status"]=="ok" and d["revision"]==sys.argv[1]' "$tested"
+curl -fsS --max-time 8 "$site/" -o "$state/home.html"
+grep -q '<h1>WeatherPro' "$state/home.html"
+for asset in styles.css app.js; do
+  path="/static/$asset?v=${tested:0:12}"
+  grep -Fq "$path" "$state/home.html"
+  curl -fsS --max-time 8 "$site$path" | cmp - "static/$asset"
+done
+```
 
-- `WEBHOOK_SECRET`: Same as `GITHUB_WEBHOOK_SECRET` in your `.env`
-- `PYTHONANYWHERE_WEBHOOK_URL`: `https://yourusername.pythonanywhere.com/github-webhook`
+6. In Actions → Test and deploy Weather → Run workflow, choose `master`. Confirm the job verifies the same revision. If the initial job was held, release it instead. Resume the prior schedule with this command after confirming the new script is in place.
 
-Every push to `master` or `main` will trigger the GitHub Actions workflow which sends a POST request to your deployment endpoint.
+```bash
+/home/tanishqmudaliar/.virtualenvs/weather-env/bin/python /home/tanishqmudaliar/Weather-Monitoring-System/sync_logs.py
+```
 
-#### Step 4: Keep Your App Alive
+The scheduled script replaces private snapshots of `history.log` and `runtime.log` in `~/.weather-deploy/archive/`. It never stages or pushes files. Old public Git history still contains earlier log snapshots. Review those privately for historic exposures. The live log URLs are removed.
 
-Set up [PythonAnywhere-Auto-Renew](https://github.com/tanishqmudaliar/PythonAnywhere-Auto-Renew) to prevent your free tier app from expiring every 90 days.
+### Future dependency changes
+
+Normal code and asset updates require no console step. A change to `requirements.txt` is blocked before the merge until a maintainer prepares the exact dependency file. After CI passes, review the changes and use a maintenance window. Back up the environment first. The following assumes the current standalone pinned requirements format. Review any new local or nested requirements separately.
+
+```bash
+set -euo pipefail
+umask 077
+cd /home/tanishqmudaliar/Weather-Monitoring-System
+state="$HOME/.weather-deploy"
+py="$HOME/.virtualenvs/weather-env/bin/python"
+read -r -p 'Full tested master SHA: ' tested
+[[ "$tested" =~ ^[0-9a-f]{40}$ ]]
+git fetch --no-tags origin refs/heads/master
+test "$(git rev-parse FETCH_HEAD)" = "$tested"
+"$py" -m pip freeze > "$(mktemp "$state/packages.XXXXXXXX")"
+git show "$tested:requirements.txt" > "$state/requirements.txt"
+"$py" -m pip install -r "$state/requirements.txt"
+"$py" -m pip check
+git rev-parse "$tested:requirements.txt" > "$state/requirements.blob"
+```
+
+Run the workflow manually on master. The receipt identifies the prepared Git blob. If packages are changed outside this procedure, invalidate the receipt by moving it to a private backup before the next deployment.
+
+### Rollback and recovery
+
+For a working webhook, revert the problematic change on a review branch, test it and merge the revert into master. This creates a new fast-forward revision. For merge commits choose the correct mainline when reverting. Apply the dependency procedure if needed.
+
+If the worker cannot start, pause deployments and the scheduled task. Use the PythonAnywhere error log to diagnose startup. Restore compatible dependencies in the correct virtualenv if needed. Once the reviewed fix or revert is the tested master tip, use steps 4–6 from a clean checkout with the variables from step 2. If the WSGI file was edited, compare it privately against the saved copy and restore the known-good import configuration. Never automatically reset, clean or stash production changes. A failed check does not roll back files. Returning to the old deployment implementation also restores its public log endpoints and Git publisher, so keep the old task paused.
+
+### Local validation
+
+```bash
+python -m pip install -r requirements.txt
+python -m pip check
+python -m unittest discover -v
+```
+
+Tests use temporary Git origins, simulated workers and mocked weather services. No production secret or network deployment is needed. Outside Git, health reports a null revision and the webhook is disabled.
 
 ---
 
@@ -372,9 +447,8 @@ Set up [PythonAnywhere-Auto-Renew](https://github.com/tanishqmudaliar/PythonAnyw
 
 | Endpoint          | Method | Description                                                                     |
 | ----------------- | ------ | ------------------------------------------------------------------------------- |
-| `/github-webhook` | POST   | Receives deployment request from GitHub Actions, pulls code, reloads app        |
-| `/deployment-log` | GET    | View deployment log (debugging)                                                 |
-| `/runtime-log`    | GET    | View runtime log — server start/wake events, independent of deploys (debugging) |
+| `/github-webhook` | POST | Signed deployment from Actions only |
+| `/health` | GET | Startup revision and status, with caching disabled |
 
 ### Example Request
 
@@ -421,16 +495,20 @@ curl "https://tanishqmudaliar.pythonanywhere.com/api/current-weather?location=Mu
 ```
 Weather-Monitoring-System/
 ├── .github/
-│   ├── logs/                   # Runtime & live deployment logs (gitignored); deployment-history.log is tracked
-│   └── workflows/
-│       └── deploy.yml          # CI/CD workflow
+│   ├── deploy.py               # Actions client
+│   └── workflows/              # CI, deployment, CodeQL and Dependabot
+├── deploy.py                   # Signed webhook and health
+├── deploy_config.py            # Hosting and Git configuration
+├── pythonanywhere_wsgi.py      # Import example
+├── sync_logs.py                # Private snapshots
+├── tests/                      # Offline regression and integration tests
 ├── static/
 │   ├── app.js                  # Frontend JavaScript
 │   ├── styles.css              # CSS styling
 │   └── favicon.ico             # Website icon
 ├── templates/
 │   └── index.html              # Main HTML template
-├── app.py                      # Flask backend + webhook endpoint
+├── app.py                      # Flask weather application
 ├── requirements.txt            # Python dependencies
 ├── Dockerfile                  # Docker container configuration
 ├── docker-compose.yml          # Docker Compose orchestration
@@ -451,9 +529,8 @@ Weather-Monitoring-System/
 | Variable                   | Description                               | Required       |
 | -------------------------- | ----------------------------------------- | -------------- |
 | `OPENWEATHER_API_KEY`      | OpenWeatherMap API key                    | Yes            |
-| `GITHUB_WEBHOOK_SECRET`    | Secret for webhook signature verification | For deployment |
-| `PYTHONANYWHERE_API_TOKEN` | PythonAnywhere API token                  | For deployment |
-| `PYTHONANYWHERE_USERNAME`  | Your PythonAnywhere username              | For deployment |
+
+See [deployment credentials](#credentials-and-host) for the separate server secret.
 
 ### API Rate Limits
 
@@ -499,12 +576,6 @@ OpenWeatherMap free tier limits:
 | [Weather-Monitoring-System](https://github.com/tanishqmudaliar/Weather-Monitoring-System) | Main application (this repo)     |
 | [PythonAnywhere-Auto-Renew](https://github.com/tanishqmudaliar/PythonAnywhere-Auto-Renew) | Keeps the app alive on free tier |
 
-Together, these repositories provide:
-
-- Instant automated deployment on every push
-- 24/7 uptime with auto-renewal bot
-- Zero-maintenance hosting solution
-
 ---
 
 ## Troubleshooting
@@ -529,12 +600,15 @@ OPENWEATHER_API_KEY=your_actual_api_key
 - Use HTTPS or localhost
 - Check browser console for errors
 
-### Deployment Not Triggering
+### Deployment troubleshooting
 
-- Verify GitHub Actions secrets (`WEBHOOK_SECRET`, `PYTHONANYWHERE_WEBHOOK_URL`) are set correctly
-- Check GitHub Actions workflow runs in the Actions tab
-- Ensure PythonAnywhere API token is valid
-- Review deployment logs at `/deployment-log`
+- **No deployment job** — Confirm a push or dispatch on `master`, successful matrix results and Production access. PRs only run tests.
+- **400 / 413** — Check the client version and JSON body size. Do not send the full push event.
+- **403** — Check the Production secret against your private credential manager, repository spelling, branch and system time. Never dump secrets or signatures.
+- **409** — Check `git status --short --branch`, pending dependency preparation, concurrent runs and the latest master SHA. Preserve local work. Let the latest tested run deploy.
+- **500 / 503** — Check the WSGI path, Git access, directory mode 700, secret mode 600 and the Web tab error log. Inspect `tail -n 30 ~/.weather-deploy/history.log` and `tail -n 30 ~/.weather-deploy/runtime.log` privately.
+- **Revision mismatch** — Compare `git rev-parse HEAD` with `/health`. If the checkout advanced but the worker did not, repair startup errors and retry the current master run.
+- **Asset mismatch** — The existing Web tab mapping is `/static/` → `/home/tanishqmudaliar/weather-app/static/`, different from the source directory. Preserve it during bootstrap. Compare versioned asset responses with the checkout using step 5. Investigate stale mappings or cache behavior before making any hosting change.
 
 ### Docker Issues
 

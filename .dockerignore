@@ -9,6 +9,8 @@ __pycache__
 dist
 build
 .env
+.venv
+.weather-deploy
 .git
 .github
 *.log
