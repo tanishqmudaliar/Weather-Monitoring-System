@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Group deployment steps by request, link matching app starts, and provide authenticated downloads of both complete logs.
 - Restore the deployment and runtime pages behind an optional, separate password with short-lived sessions.
 - Gate Production on Python 3.10–3.13 CI and deploy the signed, tested master revision by fast-forward.
 - Reload through WSGI and verify worker revision, homepage and versioned CSS and JavaScript.

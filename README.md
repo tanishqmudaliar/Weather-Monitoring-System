@@ -398,7 +398,9 @@ Enter a unique 16–128 character password twice at the hidden prompts. Use a pa
 - [Deployment log](https://tanishqmudaliar.pythonanywhere.com/deployment-log) reads `history.log`. GitHub Actions records the final external verification.
 - [Runtime log](https://tanishqmudaliar.pythonanywhere.com/runtime-log) reads worker starts from `runtime.log`. Use the PythonAnywhere error log for tracebacks.
 
-The two HTTPS pages share a 15-minute sign-in. Refresh to see the latest 100 events in India Standard Time. Sign out when finished. The viewer shows predefined event labels and short revisions. Raw diagnostics stay on the server. Five failed attempts within a minute temporarily block new logins across browsers.
+The two HTTPS pages share a 15-minute sign-in. Refresh to read the full history, 25 entries per page, newest first in India Standard Time. Expand a deployment to see its steps. The viewer links the first matching startup to a reload of the same revision within five minutes. This is a timing match. Use GitHub Actions to confirm final website verification. Other starts can include manual reloads, tests or idle wake-ups.
+
+Use **Download history.log** on Deployments or **Download runtime.log** on App starts. Each downloads the entire original file, including UTC timestamps and any private diagnostics omitted from the page. Store the files privately. Sign out when finished. Five failed attempts within a minute temporarily block new logins across browsers.
 
 Before setup both URLs return 404. A 403 can mean the request did not use the configured HTTPS origin. For a 503, check permissions (700 for the private directories and 600 for `viewer/access.json`) and retry after any concurrent sign-in finishes.
 
@@ -515,6 +517,7 @@ Weather-Monitoring-System/
 ├── deploy.py                   # Signed webhook and health
 ├── deploy_config.py            # Hosting and Git configuration
 ├── log_viewer.py               # Private log pages and password setup
+├── log_history.py              # Groups requests and matches app starts
 ├── pythonanywhere_wsgi.py      # Import example
 ├── tests/                      # Offline regression and integration tests
 ├── static/
