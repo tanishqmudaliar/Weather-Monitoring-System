@@ -7,9 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Restore the deployment and runtime pages behind an optional, separate password with short-lived sessions.
 - Gate Production on Python 3.10–3.13 CI and deploy the signed, tested master revision by fast-forward.
 - Reload through WSGI and verify worker revision, homepage and versioned CSS and JavaScript.
-- Replace public logs and Git-based publishing with private history and scheduled snapshots.
+- Retire scheduled snapshots and Git-based log publishing. Keep existing archives and read live events from private files.
 - Add offline deployment and weather tests, migration commands and rollback instructions.
 
 ## [1.7.0] - 2026-07-27

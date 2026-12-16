@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WeatherPro · Private logs</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='logs.css', v=config.ASSET_VERSION) }}">
+</head>
+<body>
+<header>
+  <a class="brand" href="/"><img src="{{ url_for('static', filename='favicon.ico') }}" width="30" height="30" alt="">WeatherPro</a>
+  {% if rows is not none %}
+  <form method="post" action="{{ request.path }}">
+    <button name="action" value="logout">Sign out</button>
+  </form>
+  {% endif %}
+</header>
+{% if rows is none %}
+<main class="login">
+  <span class="eyebrow">WeatherPro / Admin</span>
+  <h1>Private logs</h1>
+  <p>Sign in to view deployments and worker starts.</p>
+  <form method="post" action="{{ request.path }}">
+    <label for="password">Log viewer password</label>
+    <input type="password" id="password" name="password" required maxlength="128" autocomplete="current-password">
+    {% if message %}<p role="alert">{{ message }}</p>{% endif %}
+    <button type="submit" class="primary">Sign in</button>
+  </form>
+  <small>Access expires after 15 minutes.</small>
+</main>
+{% else %}
+{% set runtime = request.path == '/runtime-log' %}
+<main>
+  <div class="bar">
+    <span class="eyebrow">WeatherPro / Operations</span>
+    <span class="revision">Running <code>{{ config.ASSET_VERSION }}</code></span>
+  </div>
+  <h1>{{ "Runtime log" if runtime else "Deployment log" }}</h1>
+  <p>{{ "Worker starts include reloads and idle wake-ups." if runtime else "Webhook events and reload requests. GitHub Actions records the final verification." }}</p>
+  <div class="bar controls">
+    <nav aria-label="Log views">
+      <a href="/deployment-log" {% if not runtime %}aria-current="page"{% endif %}>Deployments</a>
+      <a href="/runtime-log" {% if runtime %}aria-current="page"{% endif %}>Runtime</a>
+    </nav>
+    <a class="refresh" href="{{ request.path }}">Refresh</a>
+  </div>
+  {% if rows %}
+  <table>
+    <thead><tr><th>Time · IST</th><th>Revision</th><th>Event</th></tr></thead>
+    <tbody>
+    {% for date, clock, revision, label, tone in rows %}
+      <tr><td>{{ clock }} <span>{{ date }}</span></td><td><code>{{ revision }}</code></td><td class="{{ tone }}">{{ label }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <small>Up to 100 recent events · Newest first · India Standard Time</small>
+  {% else %}<p class="empty">No events recorded yet.</p>{% endif %}
+</main>
+{% endif %}
+</body>
+</html>
