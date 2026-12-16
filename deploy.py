@@ -13,7 +13,7 @@ from deploy_config import BRANCH, REPOSITORY, ROOT, STATE, WSGI
 
 
 class Conflict(Exception):
-    """Only fixed, public messages belong here."""
+    """Deployment refusal with a diagnostic for the private history."""
 
 
 def git(root, *args):
@@ -148,7 +148,7 @@ def register_deployment(app, root=ROOT, wsgi=WSGI, state=STATE):
                     record(history, target, result)
             except Conflict as exc:
                 record(history, target, str(exc))
-                return jsonify(error=str(exc)), 409
+                return jsonify(error="Deployment conflict. Check private history"), 409
         except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
             try:
                 record(history, target, f"failed {type(exc).__name__}")
