@@ -7,12 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Group deployment steps by request, link matching app starts, and provide authenticated downloads of both complete logs.
-- Restore the deployment and runtime pages behind an optional, separate password with short-lived sessions.
-- Gate Production on Python 3.10–3.13 CI and deploy the signed, tested master revision by fast-forward.
-- Reload through WSGI and verify worker revision, homepage and versioned CSS and JavaScript.
-- Retire scheduled snapshots and Git-based log publishing. Keep existing archives and read live events from private files.
-- Add offline deployment and weather tests, migration commands and rollback instructions.
+## [1.7.1] - 2026-12-17
+
+### Changed
+
+- Redesigned the WeatherPro dashboard and improved Quick Picks alignment on desktop and mobile.
+- Switching between Celsius and Fahrenheit now uses weather data already in the browser, avoiding another API request.
+- GitHub Actions tests Python 3.10–3.13 before deploying the exact tested commit from `master`. Pull requests run tests only. Manual deployments are also available.
+- PythonAnywhere reloads through the WSGI file timestamp. Actions verifies the running revision, homepage and versioned CSS and JavaScript.
+
+### Added
+
+- `/health` reports the revision loaded when the Flask worker started.
+- The private log viewer groups deployment steps, links related app starts and offers full downloads of `history.log` and `runtime.log`.
+- Added offline regression tests, CodeQL scanning and Dependabot automation.
+
+### Fixed
+
+- Fast-forward updates preserve local changes and reject outdated or diverged deployments. Repeated requests for the running revision skip the reload.
+- Versioned asset URLs prevent browsers from reusing outdated styles and scripts after deployment.
+
+### Security
+
+- The deployment webhook requires a signed, time-limited request for the expected repository, branch and commit. Server diagnostics stay private.
+- Log pages and downloads require a separate password. Sessions expire after 15 minutes, and repeated failed sign-ins are rate-limited.
+- Updated Flask to 3.1.3, Requests to 2.34.2 and python-dotenv to 1.2.3.
+
+### Upgrade notes
+
+Hosts upgrading from v1.7.0 should follow the [PythonAnywhere migration guide](https://github.com/tanishqmudaliar/Weather-Monitoring-System/blob/v1.7.1/README.md#pythonanywhere-deployment). Disable the old `sync_logs.py` task and configure the private deployment secret. Deployment no longer needs a PythonAnywhere API token. Existing log archives can be retained.
+
+[Full changelog](https://github.com/tanishqmudaliar/Weather-Monitoring-System/compare/v1.7.0...v1.7.1)
 
 ## [1.7.0] - 2026-07-27
 
@@ -151,7 +176,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README, `requirements.txt`, and MIT LICENSE
 - `.gitignore` for environment files
 
-[Unreleased]: https://github.com/tanishqmudaliar/Weather-Monitoring-System/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/tanishqmudaliar/Weather-Monitoring-System/compare/v1.7.1...HEAD
+[1.7.1]: https://github.com/tanishqmudaliar/Weather-Monitoring-System/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/tanishqmudaliar/Weather-Monitoring-System/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/tanishqmudaliar/Weather-Monitoring-System/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/tanishqmudaliar/Weather-Monitoring-System/compare/v1.5.0...v1.5.1
