@@ -25,5 +25,5 @@ jobs:
           cache: pip
       - run: python -m pip install -r requirements.txt
       - run: python -m pip check
-      - run: python -m compileall -q app.py deploy.py deploy_config.py sync_logs.py pythonanywhere_wsgi.py .github/deploy.py tests
+      - run: python -m compileall -q app.py deploy.py deploy_config.py log_viewer.py pythonanywhere_wsgi.py .github/deploy.py tests
       - run: python -m unittest discover -v

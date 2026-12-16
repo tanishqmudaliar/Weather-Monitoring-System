@@ -6,12 +6,14 @@ from dotenv import load_dotenv
 from flask import Flask, request, jsonify, render_template, send_from_directory, current_app
 
 from deploy import register_deployment
+from log_viewer import register_logs
 
 load_dotenv()
 app = Flask(__name__)
 API_KEY = os.getenv("OPENWEATHER_API_KEY")
 BASE_URL = "https://api.openweathermap.org/data/2.5"
 register_deployment(app)
+register_logs(app)
 
 
 @app.route('/')

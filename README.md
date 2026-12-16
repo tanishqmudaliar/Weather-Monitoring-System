@@ -382,13 +382,27 @@ for asset in styles.css app.js; do
 done
 ```
 
-6. In Actions → Test and deploy Weather → Run workflow, choose `master`. Confirm the job verifies the same revision. If the initial job was held, release it instead. Resume the prior schedule with this command after confirming the new script is in place.
+6. In Actions → Test and deploy Weather → Run workflow, choose `master`. Confirm the job verifies the same revision. If the initial job was held, release it instead. Keep the obsolete log task disabled. The worker writes both logs directly under `~/.weather-deploy/`. Existing snapshots in `archive/` remain untouched. Old Git history still contains earlier log snapshots.
+
+### Private log pages
+
+After deploying the viewer, run this command in a PythonAnywhere Bash console to enable it or change its password.
 
 ```bash
-/home/tanishqmudaliar/.virtualenvs/weather-env/bin/python /home/tanishqmudaliar/Weather-Monitoring-System/sync_logs.py
+cd /home/tanishqmudaliar/Weather-Monitoring-System
+/home/tanishqmudaliar/.virtualenvs/weather-env/bin/python log_viewer.py
 ```
 
-The scheduled script replaces private snapshots of `history.log` and `runtime.log` in `~/.weather-deploy/archive/`. It never stages or pushes files. Old public Git history still contains earlier log snapshots. Review those privately for historic exposures. The live log URLs are removed.
+Enter a unique 16–128 character password twice at the hidden prompts. Use a password manager. Keep it separate from your PythonAnywhere login, deployment secret and weather keys. No GitHub or `.env` setting is needed. The command saves a salted password hash and session state under `~/.weather-deploy/viewer/`. Running it again invalidates previous sessions immediately. No reload is needed.
+
+- [Deployment log](https://tanishqmudaliar.pythonanywhere.com/deployment-log) reads `history.log`. GitHub Actions records the final external verification.
+- [Runtime log](https://tanishqmudaliar.pythonanywhere.com/runtime-log) reads worker starts from `runtime.log`. Use the PythonAnywhere error log for tracebacks.
+
+The two HTTPS pages share a 15-minute sign-in. Refresh to see the latest 100 events in India Standard Time. Sign out when finished. The viewer shows predefined event labels and short revisions. Raw diagnostics stay on the server. Five failed attempts within a minute temporarily block new logins across browsers.
+
+Before setup both URLs return 404. A 403 can mean the request did not use the configured HTTPS origin. For a 503, check permissions (700 for the private directories and 600 for `viewer/access.json`) and retry after any concurrent sign-in finishes.
+
+No scheduled task is required for either log. PythonAnywhere Auto Renew runs independently.
 
 ### Future dependency changes
 
@@ -449,6 +463,7 @@ Tests use temporary Git origins, simulated workers and mocked weather services. 
 | ----------------- | ------ | ------------------------------------------------------------------------------- |
 | `/github-webhook` | POST | Signed deployment from Actions only |
 | `/health` | GET | Startup revision and status, with caching disabled |
+| `/deployment-log` and `/runtime-log` | GET, POST | Password-protected event views and session controls |
 
 ### Example Request
 
@@ -499,14 +514,16 @@ Weather-Monitoring-System/
 │   └── workflows/              # CI, deployment, CodeQL and Dependabot
 ├── deploy.py                   # Signed webhook and health
 ├── deploy_config.py            # Hosting and Git configuration
+├── log_viewer.py               # Private log pages and password setup
 ├── pythonanywhere_wsgi.py      # Import example
-├── sync_logs.py                # Private snapshots
 ├── tests/                      # Offline regression and integration tests
 ├── static/
 │   ├── app.js                  # Frontend JavaScript
+│   ├── logs.css                # Private viewer styling
 │   ├── styles.css              # CSS styling
 │   └── favicon.ico             # Website icon
 ├── templates/
+│   ├── logs.html               # Log sign-in and event tables
 │   └── index.html              # Main HTML template
 ├── app.py                      # Flask weather application
 ├── requirements.txt            # Python dependencies
