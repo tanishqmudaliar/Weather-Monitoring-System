@@ -3,7 +3,6 @@
 __pycache__/
 *.pyc
 *.env
-.github/logs/runtime.log
+.github/logs/
 .deployment_pending
-.github/logs/.deployment.hash
-.github/logs/deployment.log
+.weather-deploy/

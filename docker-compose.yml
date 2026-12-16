@@ -5,24 +5,13 @@ services:
     ports:
       - "5000:5000"
     environment:
-      - OPENWEATHER_API_KEY=${OPENWEATHER_API_KEY}
-      - GITHUB_WEBHOOK_SECRET=${GITHUB_WEBHOOK_SECRET:-}
-      - PYTHONANYWHERE_API_TOKEN=${PYTHONANYWHERE_API_TOKEN:-}
-      - PYTHONANYWHERE_USERNAME=${PYTHONANYWHERE_USERNAME:-}
-    env_file:
-      - .env
+      OPENWEATHER_API_KEY: ${OPENWEATHER_API_KEY}
     volumes:
-      # Mount code for development (optional - remove for production)
       - .:/app
-      # Persist logs
-      - logs-data:/app/.github/logs
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5000/"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=5)"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
-
-volumes:
-  logs-data:

@@ -1,48 +1,31 @@
-name: Deploy to PythonAnywhere
+name: Test and deploy Weather
 
-# Any push to master/main tells PythonAnywhere to pull and reload
 on:
   push:
-    branches:
-      - master
-      - main
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   deploy:
+    needs: ci
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && github.repository == 'tanishqmudaliar/Weather-Monitoring-System'
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     environment: Production
-
+    concurrency:
+      group: weather-production
+      cancel-in-progress: false
     steps:
-      - name: Trigger PythonAnywhere Deployment
-        run: |
-          # Sign the payload the same way the Flask app verifies it,
-          # so the webhook can confirm this request actually came from here
-          RESPONSE=$(curl -X POST \
-            -H "Content-Type: application/json" \
-            -H "X-GitHub-Event: push" \
-            -H "X-Hub-Signature-256: sha256=$(echo -n '${{ toJson(github.event) }}' | openssl dgst -sha256 -hmac '${{ secrets.WEBHOOK_SECRET }}' | sed 's/^.* //')" \
-            -d '${{ toJson(github.event) }}' \
-            -w "\nHTTP_CODE:%{http_code}" \
-            ${{ secrets.PYTHONANYWHERE_WEBHOOK_URL }})
-
-          # -w above appends the status code as an extra line; split it
-          # back out from the actual response body before reading either
-          HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
-          BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
-
-          echo "Response: $BODY"
-          echo "HTTP Code: $HTTP_CODE"
-
-          # Fail the Action outright on a bad status so a broken deploy
-          # shows up red in GitHub instead of silently succeeding
-          if [ "$HTTP_CODE" != "200" ]; then
-            echo "Deployment failed with HTTP code $HTTP_CODE"
-            exit 1
-          fi
-
-          # Status 200 can still carry an app-level failure in the body
-          if echo "$BODY" | grep -q '"status".*"ok"'; then
-            echo "✓ Deployment successful!"
-          else
-            echo "⚠ Deployment may have issues - check logs"
-          fi
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Deploy and verify the tested revision
+        env:
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+        run: python3 .github/deploy.py
