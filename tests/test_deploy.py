@@ -132,6 +132,14 @@ class DeployTests(unittest.TestCase):
             self.assertEqual(self.post().status_code, 409)
         self.unchanged()
 
+    def test_conflict_details_stay_private(self):
+        with patch("deploy.update", side_effect=deploy.Conflict("private diagnostic")):
+            response = self.post()
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json, {"error": "Deployment conflict. Check private history"})
+        self.assertIn("private diagnostic", (self.state / "history.log").read_text())
+        self.unchanged()
+
     def test_missing_wsgi(self):
         self.wsgi.unlink()
         self.assertEqual(self.post().status_code, 409)
