@@ -273,7 +273,7 @@ If you prefer to run without Docker or need to develop/debug the application:
 
 ### What runs automatically
 
-`deploy.yml` calls the reusable `ci.yml` once per pull request, push to `master` or manual run. It compiles the sources, checks installed dependencies and runs the offline suite on Python 3.10–3.13. Only a passing push or manual run on this repository's `master` can enter Production. CodeQL and Dependabot run separately. If branch protection requires old check names, select the new matrix checks after the first PR run.
+`ci.yml` runs directly on pull requests to preserve the required check names. For pushes to `master` and manual runs, `deploy.yml` calls that same workflow once. It compiles the sources, checks installed dependencies and runs the offline suite on Python 3.10–3.13. Only a passing push or manual run on this repository's `master` can enter Production. CodeQL and Dependabot run separately.
 
 The Actions client signs the exact JSON bytes containing `repository`, `ref`, `sha` and a Unix timestamp with HMAC-SHA256. Only `tanishqmudaliar/Weather-Monitoring-System`, `refs/heads/master`, a full lowercase commit ID and a timestamp within five minutes are accepted. There is no need to create a GitHub repository webhook.
 
