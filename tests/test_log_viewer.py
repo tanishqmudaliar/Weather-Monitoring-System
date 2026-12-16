@@ -70,6 +70,15 @@ class LogViewerTests(unittest.TestCase):
         replay = self.app.test_client(use_cookies=False)
         self.assertIn("Sign in", replay.get(self.runtime, headers={"Cookie": token}).text)
 
+    def test_redirects_stay_on_the_selected_log(self):
+        set_password(self.password, self.state)
+        for path in ("/deployment-log", "/runtime-log"):
+            for fields in ({"password": self.password}, {"action": "logout"}):
+                response = self.client.post(SITE + path + "?next=https://other.invalid",
+                                            headers={"Origin": SITE}, data=fields)
+                self.assertEqual(response.status_code, 303)
+                self.assertEqual(response.location, path)
+
     def test_expiry_rotation_and_bounded_history(self):
         set_password(self.password, self.state)
         self.login()

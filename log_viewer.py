@@ -110,10 +110,11 @@ def register_logs(app, state=STATE, site=SITE):
         return render_template("logs.html", message=message, rows=None), status
 
     def submit(data, session_id, now):
+        destination = "/runtime-log" if request.path == "/runtime-log" else "/deployment-log"
         if request.form.get("action") == "logout":
             data["sessions"].pop(session_id, None)
             save(access, data)
-            response = redirect(request.path, 303)
+            response = redirect(destination, 303)
             response.delete_cookie(COOKIE, secure=True, httponly=True, samesite="Strict")
             return response
 
@@ -131,7 +132,7 @@ def register_logs(app, state=STATE, site=SITE):
         data["sessions"] = {k: v for k, v in data["sessions"].items() if v > now}
         data["sessions"][digest(token)] = now + LIFETIME
         save(access, data)
-        response = redirect(request.path, 303)
+        response = redirect(destination, 303)
         response.set_cookie(COOKIE, token, max_age=LIFETIME, secure=True, httponly=True, samesite="Strict")
         return response
 
