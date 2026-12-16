@@ -2,38 +2,25 @@
 import hashlib
 import json
 import os
-import re
+import stat
 import secrets
 import tempfile
 import time
-from datetime import datetime, timedelta, timezone
 from getpass import getpass
 from pathlib import Path
 
-from flask import Blueprint, abort, redirect, render_template, request
+from flask import Blueprint, abort, redirect, render_template, request, send_file
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from deploy import Conflict, deployment_lock
 from deploy_config import STATE
+from log_history import read_events, timeline
 
 SITE = "https://tanishqmudaliar.pythonanywhere.com"
 COOKIE = "__Host-weather-logs"
 LIFETIME = 15 * 60
 FILES = {"/deployment-log": "history.log", "/runtime-log": "runtime.log"}
-IST = timezone(timedelta(hours=5, minutes=30))
-
-
-# Never render arbitrary diagnostics, tracebacks, paths or commit messages.
-LABELS = {
-    "started": ("Started", "info"),
-    "requesting reload": ("Requesting reload", "info"),
-    "reload requested": ("Reload requested", "info"),
-    "already running": ("Already running", "ok"),
-    "worker started": ("Worker started", "ok"),
-    "Server checkout has local changes": ("Local changes blocked deployment", "warn"),
-    "Tested revision is no longer the tip of master": ("Superseded revision", "warn"),
-    "Deployment in progress": ("Deployment in progress", "warn"),
-}
+PAGE_SIZE = 25
 
 
 def save(path, data):
@@ -62,27 +49,44 @@ def set_password(password, state=STATE):
         })
 
 
-def events(path):
-    # Bound disk reads even if history has grown for years. Ignore partial lines.
-    try:
-        with path.open("rb") as log:
-            start = max(0, log.seek(0, os.SEEK_END) - 65536)
-            log.seek(start)
-            lines = log.read(65536).split(b"\n")[int(start > 0):-1]
-    except FileNotFoundError:
-        return []
-    rows = []
-    for line in reversed(lines[-100:]):
+def open_log(state, name):
+    # File names only come from FILES. Never accept paths from query parameters.
+    path = state / name
+    if path.is_symlink():
+        abort(503)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    stream = os.fdopen(os.open(path, flags | getattr(os, "O_BINARY", 0)), "rb")
+    if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+        stream.close()
+        abort(503)
+    return stream
+
+
+def dashboard(state):
+    logs = []
+    skipped = 0
+    for name in ("history.log", "runtime.log"):
         try:
-            stamp, revision, event = line.decode().rstrip("\r").split(" ", 2)
-            when = datetime.fromisoformat(stamp).astimezone(IST)
-        except (ValueError, OverflowError):
-            continue
-        if not re.fullmatch(r"[a-f0-9]{40}|unknown", revision):
-            continue
-        label, tone = LABELS.get(event, ("Failed" if event.startswith("failed ") else "Blocked", "warn"))
-        rows.append((when.strftime("%d %b %Y"), when.strftime("%H:%M:%S"), revision[:12], label, tone))
-    return rows
+            with open_log(state, name) as stream:
+                entries, invalid = read_events(stream)
+        except FileNotFoundError:
+            entries, invalid = [], 0
+        logs.append(entries)
+        skipped += invalid
+    deployments, starts = timeline(*logs)
+    runtime = request.path == "/runtime-log"
+    items, other = (starts, deployments) if runtime else (deployments, starts)
+    linked_pages = {entry.anchor: index // PAGE_SIZE + 1 for index, entry in enumerate(other)}
+    pages = max(1, (len(items) + PAGE_SIZE - 1) // PAGE_SIZE)
+    page = min(pages, max(1, request.args.get("page", 1, type=int)))
+    offset = (page - 1) * PAGE_SIZE
+    matched = sum(bool(item.related) for item in items)
+    unchanged = sum(item.title == "Already running" for item in deployments)
+    return render_template(
+        "logs.html", rows=items[offset:offset + PAGE_SIZE], total=len(items),
+        matched=matched, unchanged=unchanged, skipped=skipped, page=page, pages=pages,
+        linked_pages=linked_pages, filename=FILES[request.path], runtime=runtime,
+    )
 
 
 def digest(token):
@@ -161,10 +165,15 @@ def register_logs(app, state=STATE, site=SITE):
             data = json.loads(access.read_text())
             if data["sessions"].get(session_id, 0) <= now:
                 return signin()
-            path = state / FILES[request.path]
-            if path.is_symlink():
-                abort(503)
-            return render_template("logs.html", rows=events(path))
+            if request.args.get("download") == "1":
+                name = FILES[request.path]
+                try:
+                    stream = open_log(state, name)
+                except FileNotFoundError:
+                    abort(404)
+                return send_file(stream, mimetype="text/plain", as_attachment=True,
+                                 download_name=name, conditional=False, etag=False)
+            return dashboard(state)
         except (Conflict, OSError, ValueError, KeyError, TypeError):
             abort(503)
 

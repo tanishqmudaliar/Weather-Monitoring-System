@@ -30,32 +30,72 @@
   <small>Access expires after 15 minutes.</small>
 </main>
 {% else %}
-{% set runtime = request.path == '/runtime-log' %}
 <main>
   <div class="bar">
     <span class="eyebrow">WeatherPro / Operations</span>
-    <span class="revision">Running <code>{{ config.ASSET_VERSION }}</code></span>
+    <span class="revision">Current version <code>{{ config.ASSET_VERSION }}</code></span>
   </div>
-  <h1>{{ "Runtime log" if runtime else "Deployment log" }}</h1>
-  <p>{{ "Worker starts include reloads and idle wake-ups." if runtime else "Webhook events and reload requests. GitHub Actions records the final verification." }}</p>
+  <h1>{{ "App starts" if runtime else "Deployment history" }}</h1>
+  <p>{{ "Each entry shows when a Python process loaded the weather app. Several processes can load the same version." if runtime else "Each entry combines one deployment request with its outcome. Open the steps to see what happened." }}</p>
   <div class="bar controls">
     <nav aria-label="Log views">
       <a href="/deployment-log" {% if not runtime %}aria-current="page"{% endif %}>Deployments</a>
-      <a href="/runtime-log" {% if runtime %}aria-current="page"{% endif %}>Runtime</a>
+      <a href="/runtime-log" {% if runtime %}aria-current="page"{% endif %}>App starts</a>
     </nav>
-    <a class="refresh" href="{{ request.path }}">Refresh</a>
+    <div class="tools">
+      <a class="refresh" href="{{ request.path }}">Refresh</a>
+      <a class="download" href="?download=1" download="{{ filename }}">↓ Download {{ filename }}</a>
+    </div>
   </div>
   {% if rows %}
-  <table>
-    <thead><tr><th>Time · IST</th><th>Revision</th><th>Event</th></tr></thead>
-    <tbody>
-    {% for date, clock, revision, label, tone in rows %}
-      <tr><td>{{ clock }} <span>{{ date }}</span></td><td><code>{{ revision }}</code></td><td class="{{ tone }}">{{ label }}</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  <small>Up to 100 recent events · Newest first · India Standard Time</small>
+  <div class="stats">
+    <div><b>{{ total }}</b>{{ "Recorded starts" if runtime else "Requests" }}</div>
+    <div><b class="ok">{{ matched }}</b>{{ "After a reload" if runtime else "App started" }}</div>
+    {% if runtime %}
+    <div><b>{{ total - matched }}</b>No matching reload</div>
+    {% else %}
+    <div><b>{{ unchanged }}</b>No restart needed</div>
+    <div><b class="{{ 'warn' if total - matched - unchanged }}">{{ total - matched - unchanged }}</b>Needs review</div>
+    {% endif %}
+  </div>
+  <div class="bar caption"><strong>Newest first</strong><span>India time (IST) · All dates</span></div>
+  {% for item in rows %}
+    {% set first = item.steps[0] %}
+    <article id="{{ item.anchor }}">
+      <div class="bar">
+        <h2 class="{{ item.tone }}">{{ item.title }}</h2>
+        <time datetime="{{ first.when.isoformat() }}">{{ first.when.strftime("%d %b %Y · %H:%M:%S") }}</time>
+      </div>
+      <p>{{ item.explanation }}</p>
+      <div class="bar meta">
+        {% if first.revision != 'unknown' %}
+        <a href="https://github.com/tanishqmudaliar/Weather-Monitoring-System/commit/{{ first.revision }}" rel="noreferrer">Version <code>{{ first.revision[:12] }}</code> ↗</a>
+        {% else %}Version unavailable{% endif %}
+        {% if item.related %}
+        <a href="{{ '/deployment-log' if runtime else '/runtime-log' }}?page={{ linked_pages[item.related] }}#{{ item.related }}">{{ "View deployment" if runtime else "View app start" }} →</a>
+        {% endif %}
+      </div>
+      <details>
+        <summary>{{ "Start details" if runtime else "Deployment steps" }} ({{ item.steps|length }})</summary>
+        <ol>
+          {% for step in item.steps %}
+          <li><time datetime="{{ step.when.isoformat() }}">{{ step.when.strftime("%d %b · %H:%M:%S.%f")[:-3] }}</time><span>{{ step.message }}</span></li>
+          {% endfor %}
+        </ol>
+      </details>
+    </article>
+  {% endfor %}
+  {% if pages > 1 %}
+  <nav class="pages" aria-label="History pages">
+    {% if page > 1 %}<a href="?page={{ page-1 }}">← Newer</a>{% endif %}
+    Page {{ page }} of {{ pages }}
+    {% if page < pages %}<a href="?page={{ page+1 }}">Older →</a>{% endif %}
+  </nav>
+  {% endif %}
+  <small>A start is linked to the same version’s reload within five minutes. See <a href="https://github.com/tanishqmudaliar/Weather-Monitoring-System/actions/workflows/deploy.yml" rel="noreferrer">GitHub Actions</a> for the final website and asset checks.</small>
   {% else %}<p class="empty">No events recorded yet.</p>{% endif %}
+  {% if skipped %}<p class="warn">{{ skipped }} incomplete or unreadable line(s) across both logs could not be displayed.</p>{% endif %}
+  <small>Downloads include the entire original file, including private diagnostics. Original timestamps use UTC.</small>
 </main>
 {% endif %}
 </body>
